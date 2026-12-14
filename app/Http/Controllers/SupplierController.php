@@ -49,6 +49,9 @@ class SupplierController extends Controller
 
     public function destroy(Supplier $supplier)
     {
+        if ($supplier->movements()->exists()) {
+            $supplier->products()->update(['supplier_id' => null]);
+        }
         $supplier->delete();
 
         return redirect()->route('suppliers.index')->with('success', 'Fournisseur supprimé.');
@@ -61,6 +64,7 @@ class SupplierController extends Controller
             'contact_name' => ['nullable', 'string', 'max:150'],
             'phone' => ['nullable', 'string', 'max:40'],
             'email' => ['nullable', 'email', 'max:150'],
+            'country' => ['nullable', 'string', 'max:80'],
             'address' => ['nullable', 'string', 'max:255'],
         ]);
     }

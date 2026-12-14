@@ -15,10 +15,10 @@ class StockMovement extends Model
         'annulation' => 'Annulation de vente',
     ];
 
-    public const EXIT_REASONS = ['Perte', 'Casse', 'Don', 'Retour fournisseur', 'Usage interne'];
+    public const EXIT_REASONS = ['Casse / produit endommagé', 'Retour fournisseur (défaut)', 'Échange SAV', 'Perte / vol', 'Démonstration / exposition', 'Usage interne'];
 
     protected $fillable = [
-        'product_id', 'user_id', 'supplier_id', 'sale_id', 'type', 'quantity', 'stock_after', 'unit_price', 'reason',
+        'product_id', 'store_id', 'user_id', 'supplier_id', 'sale_id', 'type', 'quantity', 'stock_after', 'unit_price', 'reason',
     ];
 
     public function product(): BelongsTo

@@ -10,7 +10,7 @@ class CategoryController extends Controller
 {
     public function index()
     {
-        $categories = Category::withCount('products')->orderBy('name')->paginate(20);
+        $categories = Category::withCount('products')->orderBy('position')->orderBy('name')->paginate(20);
 
         return view('categories.index', compact('categories'));
     }

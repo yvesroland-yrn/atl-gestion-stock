@@ -19,7 +19,7 @@ class StockManagementTest extends TestCase
 
     private function product(int $quantity = 0, int $threshold = 5): Product
     {
-        $p = Product::create(['reference' => 'REF-'.uniqid(), 'title' => 'Une si longue lettre', 'sale_price' => 4000, 'purchase_price' => 2500, 'alert_threshold' => $threshold]);
+        $p = Product::create(['reference' => 'REF-'.uniqid(), 'title' => 'Climatiseur split 1 CV', 'sale_price' => 4000, 'purchase_price' => 2500, 'alert_threshold' => $threshold]);
         $p->forceFill(['quantity' => $quantity])->save();
 
         return $p;
@@ -65,7 +65,7 @@ class StockManagementTest extends TestCase
         $this->assertSame(8000, $sale->total);
         $this->assertSame(2000, $sale->change_due);
         $this->assertMatchesRegularExpression('/^V-\d{8}-0001$/', $sale->number);
-        $this->actingAs($cashier)->get(route('sales.receipt', $sale))->assertOk()->assertSee('LIBRAIRIE ATL');
+        $this->actingAs($cashier)->get(route('sales.receipt', $sale))->assertOk()->assertSee('ATL ELECTRONICS');
     }
 
     public function test_sale_above_available_stock_is_refused(): void
@@ -112,7 +112,7 @@ class StockManagementTest extends TestCase
         $manager = $this->user('gestionnaire');
         $product = $this->product(2);
 
-        $this->actingAs($manager)->post('/mouvements/sortie', ['product_id' => $product->id, 'quantity' => 5, 'reason' => 'Perte'])
+        $this->actingAs($manager)->post('/mouvements/sortie', ['product_id' => $product->id, 'quantity' => 5, 'reason' => 'Perte / vol'])
             ->assertSessionHasErrors('quantity');
         $this->assertSame(2, $product->fresh()->quantity);
     }
@@ -150,5 +150,50 @@ class StockManagementTest extends TestCase
             $this->actingAs($admin)->get($url)->assertOk();
         }
         $this->actingAs($admin)->get('/rapports/export')->assertOk();
+    }
+
+    public function test_serial_numbers_are_required_and_unique_for_tracked_products(): void
+    {
+        $cashier = $this->user('caissier');
+        $product = $this->product(5);
+        $product->update(['track_serial' => true, 'warranty_months' => 24]);
+
+        $this->actingAs($cashier)->from('/ventes/nouvelle')->post('/ventes', [
+            'items' => [['product_id' => $product->id, 'quantity' => 2, 'serials' => 'SN001']],
+            'payment_method' => 'mobile_money',
+        ])->assertSessionHasErrors('serials');
+
+        $this->actingAs($cashier)->post('/ventes', [
+            'items' => [['product_id' => $product->id, 'quantity' => 2, 'serials' => 'sn001, SN002']],
+            'payment_method' => 'mobile_money',
+            'customer_phone' => '0701020304',
+        ])->assertSessionHasNoErrors();
+
+        $sale = Sale::first();
+        $this->assertSame('+225 07 01 02 03 04', $sale->customer_phone);
+        $this->assertSame(['SN001', 'SN002'], $sale->items->first()->serials());
+        $this->assertTrue($sale->items->first()->underWarranty());
+
+        $this->actingAs($cashier)->from('/ventes/nouvelle')->post('/ventes', [
+            'items' => [['product_id' => $product->id, 'quantity' => 1, 'serials' => 'SN002']],
+            'payment_method' => 'mobile_money',
+        ])->assertSessionHasErrors('serials');
+
+        $this->actingAs($cashier)->get('/garanties?q=SN002')->assertOk()->assertSee('Sous garantie')->assertSee($sale->number);
+        $this->actingAs($cashier)->get('/garanties?q=0701020304')->assertOk()->assertSee($sale->number);
+    }
+
+    public function test_all_main_pages_render_for_admin(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@atl.test')->first();
+        $product = Product::first();
+        $sale = Sale::first();
+        foreach (['/', '/articles', '/articles/nouveau', "/articles/{$product->id}", "/articles/{$product->id}/modifier",
+            '/alertes', '/garanties', '/ventes', '/ventes/nouvelle', "/ventes/{$sale->id}", "/ventes/{$sale->id}/ticket",
+            '/mouvements', '/mouvements/entree', '/mouvements/sortie', '/inventaire', '/categories', '/fournisseurs',
+            '/fournisseurs/1', '/rapports', '/utilisateurs', '/utilisateurs/1/edit'] as $url) {
+            $this->actingAs($admin)->get($url)->assertOk();
+        }
     }
 }
