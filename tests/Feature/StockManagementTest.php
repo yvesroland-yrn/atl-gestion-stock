@@ -192,8 +192,29 @@ class StockManagementTest extends TestCase
         foreach (['/', '/articles', '/articles/nouveau', "/articles/{$product->id}", "/articles/{$product->id}/modifier",
             '/alertes', '/garanties', '/ventes', '/ventes/nouvelle', "/ventes/{$sale->id}", "/ventes/{$sale->id}/ticket",
             '/mouvements', '/mouvements/entree', '/mouvements/sortie', '/inventaire', '/categories', '/fournisseurs',
-            '/fournisseurs/1', '/rapports', '/utilisateurs', '/utilisateurs/1/edit'] as $url) {
+            '/fournisseurs/1', '/rapports', '/editions', '/editions/etat-du-stock', '/editions/synthese',
+            '/editions/sorties', '/editions/entrees', '/editions/inventaires', '/editions/etat-du-stock?format=csv&in_stock=1',
+            '/editions/sorties?format=csv&from='.now()->subMonth()->toDateString(), '/utilisateurs', '/utilisateurs/1/edit'] as $url) {
             $this->actingAs($admin)->get($url)->assertOk();
         }
+    }
+
+    public function test_editions_show_stock_values_and_inventory_gaps(): void
+    {
+        $this->seed();
+        $admin = User::where('email', 'admin@atl.test')->first();
+        $value = Product::all()->sum(fn ($p) => $p->quantity * $p->sale_price);
+
+        $this->actingAs($admin)->get('/editions/etat-du-stock')->assertOk()
+            ->assertSee(number_format($value, 0, ',', ' ').' FCFA')->assertSee('Climatisation');
+        $this->actingAs($admin)->get('/editions/inventaires?from='.now()->subDays(3)->toDateString())->assertOk()
+            ->assertSee('Unités manquantes')->assertSee('UBI-U6LITE');
+        $this->actingAs($admin)->get('/editions/sorties?from='.now()->subDays(10)->toDateString())->assertOk()
+            ->assertSee('Échange SAV');
+        $csv = $this->actingAs($admin)->get('/editions/etat-du-stock?format=csv')->streamedContent();
+        $this->assertStringContainsString('ATL-AC09', $csv);
+
+        $cashier = User::where('email', 'caissier@atl.test')->first();
+        $this->actingAs($cashier)->get('/editions')->assertForbidden();
     }
 }

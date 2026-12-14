@@ -91,6 +91,18 @@ class DatabaseSeeder extends Seeder
                 'warranty_months' => $warranty, 'track_serial' => $serial, 'specs' => $specs,
                 'image_url' => $img($photo), 'location' => 'Dépôt A – allée '.$cats[$cat]->position,
             ]);
+            if ($ref === 'ATL-TV43') {
+                // Un téléviseur vendu il y a 14 mois (garantie expirée) pour montrer la vérification SAV
+                $old = now()->subMonths(14);
+                $stock->entry($product, 1, $admin, ['store_id' => $siege->id, 'supplier_id' => $sup[$supKey]->id, 'unit_price' => $buy, 'reason' => 'Arrivage'])
+                    ->forceFill(['created_at' => $old->copy()->subMonth()])->save();
+                $sale = $stock->sell([['product_id' => $product->id, 'quantity' => 1, 'serials' => 'ATL2400017']], $cashier, [
+                    'payment_method' => 'especes', 'amount_paid' => $price, 'customer_name' => 'Fatou Diabaté', 'customer_phone' => phone_ci('0701020304'),
+                ]);
+                $sale->forceFill(['created_at' => $old, 'updated_at' => $old])->save();
+                $sale->items()->update(['created_at' => $old, 'warranty_until' => $old->copy()->addMonths(12)->toDateString()]);
+                StockMovement::where('sale_id', $sale->id)->update(['created_at' => $old]);
+            }
             $initial = $qty;
             if ($initial === 0) {
                 continue;
@@ -100,7 +112,7 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        StockMovement::query()->update(['created_at' => now()->subDays(8)->setTime(9, 0)]);
+        StockMovement::where('created_at', '>', now()->subDay())->update(['created_at' => now()->subDays(8)->setTime(9, 0)]);
 
         // Une semaine de ventes pour alimenter le tableau de bord, les rapports et la page Garanties
         $clients = [['Fatou Diabaté', '0701020304'], ['Jean-Marc N\'Dri', '0505060708'], ['Hôtel Les Palmiers', '0707080910'], [null, null], [null, null], ['Koffi Yao', '0102030405']];
@@ -128,14 +140,19 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        // Une vente ancienne (garantie expirée) pour montrer la vérification SAV
-        $tv = Product::where('reference', 'ATL-TV43')->first();
-        $old = $stock->sell([['product_id' => $tv->id, 'quantity' => 1, 'serials' => 'ATL2400017']], $cashier, [
-            'payment_method' => 'especes', 'amount_paid' => $tv->sale_price, 'customer_name' => 'Fatou Diabaté', 'customer_phone' => phone_ci('0701020304'),
-        ]);
-        $at = now()->subMonths(14);
-        $old->forceFill(['created_at' => $at, 'updated_at' => $at])->save();
-        $old->items()->update(['created_at' => $at, 'warranty_until' => $at->copy()->addMonths(12)->toDateString()]);
-        StockMovement::where('sale_id', $old->id)->update(['created_at' => $at]);
+        // Quelques sorties hors vente et un inventaire pour alimenter les bilans
+        $manager = User::where('role', 'gestionnaire')->first();
+        $at = fn ($d, $h) => now()->subDays($d)->setTime($h, 15);
+        $byRef = fn ($ref) => Product::where('reference', $ref)->first();
+        foreach ([['ATL-FN16', 2, 'Casse / produit endommagé – carton écrasé', 5], ['DAH-HDW1431', 1, 'Échange SAV – ticket SAV-0042', 3], ['ATL-SB21', 1, 'Démonstration / exposition – showroom', 2]] as [$ref, $q, $reason, $d]) {
+            $m = $stock->exit($byRef($ref), $q, $manager, $reason);
+            $m->forceFill(['created_at' => $at($d, 16)])->save();
+        }
+        foreach ([['ATL-FN16', -1], ['UBI-U6LITE', -1], ['JKO-450M', 2]] as [$ref, $delta]) {
+            $p = $byRef($ref)->fresh();
+            $m = $stock->adjust($p, $p->quantity + $delta, $manager, 'Inventaire du '.now()->subDay()->format('d/m/Y'));
+            $m?->forceFill(['created_at' => $at(1, 18)])->save();
+        }
+
     }
 }
