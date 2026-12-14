@@ -57,13 +57,13 @@ Tests : `php artisan test`.
 
 ## Déploiement de la démo sur Vercel
 
-Vercel n'héberge pas MySQL : il faut une base MySQL externe (par exemple [Aiven for MySQL](https://aiven.io/mysql) offre gratuite, ou [TiDB Cloud](https://tidbcloud.com), compatible MySQL).
+Vercel n'héberge pas MySQL : il faut une base MySQL externe ([TiDB Cloud Starter](https://www.pingcap.com/tidb-cloud-starter/), compatible MySQL, gratuit sans carte bancaire jusqu'à 5 Gio ; l'offre MySQL gratuite d'Aiven a été retirée).
 
-1. Créez le serveur MySQL et une base `atl_stock`. Notez hôte, port, utilisateur, mot de passe.
+1. Créez le serveur MySQL et une base `atl_stock`. Dans TiDB : bouton **Connect**, notez hôte, port (4000), utilisateur (de la forme `xxxx.root`) et mot de passe.
 2. Depuis votre poste, lancez une fois les migrations vers cette base :
    ```bash
    DB_HOST=... DB_PORT=... DB_DATABASE=atl_stock DB_USERNAME=... DB_PASSWORD=... \
-   MYSQL_ATTR_SSL_CA=/chemin/vers/ca.pem php artisan migrate --seed --force
+   MYSQL_ATTR_SSL_CA=/etc/ssl/certs/ca-certificates.crt php artisan migrate --seed --force
    ```
 3. Sur [vercel.com/new](https://vercel.com/new), importez le dépôt GitHub `atl-gestion-stock` (Framework : **Other**, laisser les commandes de build vides).
 4. Dans **Settings → Environment Variables**, ajoutez :
@@ -75,7 +75,7 @@ Vercel n'héberge pas MySQL : il faut une base MySQL externe (par exemple [Aiven
    | `APP_DEMO` | `true` (affiche les comptes de démo sur la page de connexion) |
    | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | ceux de votre base |
    | `MYSQL_ATTR_SSL_CA` | `/etc/pki/tls/certs/ca-bundle.crt` |
-   | `DB_SSL_VERIFY` | `false` pour Aiven (certificat propre au projet), `true` pour TiDB |
+   | `DB_SSL_VERIFY` | `true` (TiDB utilise un certificat public) |
 
 5. Redéployez. Le fichier `vercel.json` utilise le runtime communautaire `vercel-php` ; sessions en cookie, cache en mémoire, vues compilées dans `/tmp`.
 

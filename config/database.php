@@ -59,7 +59,7 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            // Bases hébergées (Aiven, TiDB…) : MYSQL_ATTR_SSL_CA = chemin du certificat CA.
+            // Bases hébergées (TiDB Cloud…) : MYSQL_ATTR_SSL_CA = chemin du certificat CA.
             // Sur Vercel, le bundle système est /etc/pki/tls/certs/ca-bundle.crt.
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
