@@ -16,6 +16,7 @@ class ProductController extends Controller
         $products = Product::with('category')
             ->search($request->q)
             ->when($request->category, fn ($q, $id) => $q->where('category_id', $id))
+            ->when($request->brand, fn ($q, $b) => $q->where('brand', $b))
             ->when($request->stock === 'alerte', fn ($q) => $q->lowStock())
             ->when($request->stock === 'rupture', fn ($q) => $q->where('quantity', 0))
             ->orderBy('title')
@@ -23,13 +24,14 @@ class ProductController extends Controller
 
         return view('products.index', [
             'products' => $products,
-            'categories' => Category::orderBy('name')->get(),
+            'categories' => Category::orderBy('position')->orderBy('name')->get(),
+            'brands' => Product::whereNotNull('brand')->distinct()->orderBy('brand')->pluck('brand'),
         ]);
     }
 
     public function create()
     {
-        return view('products.form', $this->formData(new Product(['alert_threshold' => 5])));
+        return view('products.form', $this->formData(new Product(['alert_threshold' => 3, 'warranty_months' => 12, 'brand' => 'ATL Electronics'])));
     }
 
     public function store(Request $request, StockService $stock)
@@ -83,8 +85,9 @@ class ProductController extends Controller
     {
         return [
             'product' => $product,
-            'categories' => Category::orderBy('name')->get(),
+            'categories' => Category::orderBy('position')->orderBy('name')->get(),
             'suppliers' => Supplier::orderBy('name')->get(),
+            'brands' => Product::whereNotNull('brand')->distinct()->orderBy('brand')->pluck('brand'),
         ];
     }
 
@@ -92,10 +95,13 @@ class ProductController extends Controller
     {
         $rules = [
             'reference' => ['required', 'string', 'max:40', Rule::unique('products')->ignore($product?->id)],
-            'isbn' => ['nullable', 'string', 'max:20'],
             'title' => ['required', 'string', 'max:255'],
-            'author' => ['nullable', 'string', 'max:255'],
-            'publisher' => ['nullable', 'string', 'max:255'],
+            'brand' => ['nullable', 'string', 'max:80'],
+            'model' => ['nullable', 'string', 'max:80'],
+            'barcode' => ['nullable', 'string', 'max:40'],
+            'warranty_months' => ['required', 'integer', 'min:0', 'max:240'],
+            'specs' => ['nullable', 'string', 'max:3000'],
+            'image_url' => ['nullable', 'url:https', 'max:500'],
             'category_id' => ['nullable', 'exists:categories,id'],
             'supplier_id' => ['nullable', 'exists:suppliers,id'],
             'sale_price' => ['required', 'integer', 'min:0'],
@@ -108,8 +114,11 @@ class ProductController extends Controller
             $rules['purchase_price'] = ['required', 'integer', 'min:0'];
         }
 
-        $data = $request->validate($rules);
+        $data = $request->validate($rules, [
+            'image_url.url' => 'Le lien de la photo doit commencer par https://',
+        ]);
         unset($data['initial_quantity']);
+        $data['track_serial'] = $request->boolean('track_serial');
 
         return $data;
     }

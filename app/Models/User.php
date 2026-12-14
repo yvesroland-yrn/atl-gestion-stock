@@ -19,7 +19,7 @@ class User extends Authenticatable
         'caissier' => 'Caissier',
     ];
 
-    protected $fillable = ['name', 'email', 'password', 'role', 'is_active'];
+    protected $fillable = ['name', 'email', 'phone', 'password', 'role', 'store_id', 'is_active'];
 
     protected $hidden = ['password', 'remember_token'];
 
@@ -45,6 +45,17 @@ class User extends Authenticatable
     public function roleLabel(): string
     {
         return self::ROLES[$this->role] ?? $this->role;
+    }
+
+    public function store(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Store::class);
+    }
+
+    /** Point de vente de l'utilisateur (le siège par défaut). */
+    public function currentStore(): Store
+    {
+        return $this->store ?? Store::main();
     }
 
     public function sales(): HasMany

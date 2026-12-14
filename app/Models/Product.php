@@ -10,8 +10,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Product extends Model
 {
     protected $fillable = [
-        'reference', 'isbn', 'title', 'author', 'publisher', 'category_id', 'supplier_id',
-        'purchase_price', 'sale_price', 'alert_threshold', 'location', 'description',
+        'reference', 'title', 'brand', 'model', 'barcode', 'category_id', 'supplier_id',
+        'purchase_price', 'sale_price', 'alert_threshold', 'warranty_months', 'track_serial',
+        'specs', 'image_url', 'location', 'description',
     ];
 
     protected function casts(): array
@@ -21,6 +22,8 @@ class Product extends Model
             'sale_price' => 'integer',
             'quantity' => 'integer',
             'alert_threshold' => 'integer',
+            'warranty_months' => 'integer',
+            'track_serial' => 'boolean',
         ];
     }
 
@@ -53,10 +56,35 @@ class Product extends Model
 
         return $query->where(function (Builder $q) use ($term) {
             $q->where('title', 'like', "%{$term}%")
-                ->orWhere('author', 'like', "%{$term}%")
-                ->orWhere('isbn', 'like', "%{$term}%")
+                ->orWhere('brand', 'like', "%{$term}%")
+                ->orWhere('model', 'like', "%{$term}%")
+                ->orWhere('barcode', $term)
                 ->orWhere('reference', 'like', "%{$term}%");
         });
+    }
+
+    /** Caractéristiques sous forme de paires [libellé, valeur] (une par ligne « Libellé : valeur »). */
+    public function specList(): array
+    {
+        return collect(preg_split('/\R/', (string) $this->specs))
+            ->map(fn ($line) => trim($line))->filter()
+            ->map(fn ($line) => str_contains($line, ':') ? array_map('trim', explode(':', $line, 2)) : [$line, ''])
+            ->values()->all();
+    }
+
+    public function warrantyLabel(): string
+    {
+        $m = $this->warranty_months;
+        if (! $m) {
+            return 'Sans garantie';
+        }
+
+        return $m % 12 === 0 ? ($m / 12).' an'.($m > 12 ? 's' : '') : $m.' mois';
+    }
+
+    public function subtitle(): string
+    {
+        return collect([$this->brand, $this->model])->filter()->implode(' · ');
     }
 
     public function isLow(): bool

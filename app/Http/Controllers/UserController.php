@@ -66,10 +66,12 @@ class UserController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:150', Rule::unique('users')->ignore($user?->id)],
+            'phone' => ['nullable', 'string', 'max:30'],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'password' => [$user ? 'nullable' : 'required', 'confirmed', Password::min(8)],
         ]);
         $data['is_active'] = $request->boolean('is_active');
+        $data['phone'] = phone_ci($data['phone'] ?? null);
 
         return $data;
     }

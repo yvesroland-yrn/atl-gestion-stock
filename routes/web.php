@@ -11,6 +11,7 @@ use App\Http\Controllers\SaleController;
 use App\Http\Controllers\StockMovementController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WarrantyController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -25,6 +26,7 @@ Route::middleware('auth')->group(function () {
     // Tous les rôles : consultation du stock et ventes au comptoir
     Route::get('/articles', [ProductController::class, 'index'])->name('products.index');
     Route::get('/alertes', AlertController::class)->name('alerts.index');
+    Route::get('/garanties', WarrantyController::class)->name('warranty.index');
     Route::get('/ventes', [SaleController::class, 'index'])->name('sales.index');
     Route::get('/ventes/nouvelle', [SaleController::class, 'create'])->name('sales.create');
     Route::post('/ventes', [SaleController::class, 'store'])->name('sales.store');

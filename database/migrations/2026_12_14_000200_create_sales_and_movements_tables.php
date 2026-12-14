@@ -11,8 +11,10 @@ return new class extends Migration
         Schema::create('sales', function (Blueprint $table) {
             $table->id();
             $table->string('number', 30)->unique();
+            $table->foreignId('store_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('user_id')->constrained()->restrictOnDelete();
             $table->string('customer_name')->nullable();
+            $table->string('customer_phone', 40)->nullable()->index();
             $table->unsignedInteger('subtotal');
             $table->unsignedInteger('discount')->default(0);
             $table->unsignedInteger('total');
@@ -31,12 +33,15 @@ return new class extends Migration
             $table->unsignedInteger('quantity');
             $table->unsignedInteger('unit_price');
             $table->unsignedInteger('line_total');
+            $table->text('serial_numbers')->nullable(); // un numéro de série par ligne
+            $table->date('warranty_until')->nullable();
             $table->timestamps();
         });
 
         Schema::create('stock_movements', function (Blueprint $table) {
             $table->id();
             $table->foreignId('product_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('store_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('supplier_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('sale_id')->nullable()->constrained()->nullOnDelete();

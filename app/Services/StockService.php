@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,7 @@ class StockService
 
         return StockMovement::create(array_merge($attributes, [
             'product_id' => $locked->id,
+            'store_id' => $attributes['store_id'] ?? $user?->currentStore()->id,
             'user_id' => $user?->id,
             'type' => $type,
             'quantity' => $delta,
@@ -65,18 +67,23 @@ class StockService
     }
 
     /**
-     * @param  array<int, array{product_id:int, quantity:int}>  $lines
+     * @param  array<int, array{product_id:int, quantity:int, serials?:string|null}>  $lines
      */
     public function sell(array $lines, User $user, array $data): Sale
     {
         return DB::transaction(function () use ($lines, $user, $data) {
             $merged = [];
+            $serials = [];
             foreach ($lines as $line) {
                 $id = (int) $line['product_id'];
                 $merged[$id] = ($merged[$id] ?? 0) + (int) $line['quantity'];
+                $serials[$id] = array_merge($serials[$id] ?? [], $this->parseSerials($line['serials'] ?? null));
             }
 
             $products = Product::whereIn('id', array_keys($merged))->get()->keyBy('id');
+            foreach ($merged as $id => $qty) {
+                $this->checkSerials($products[$id], $qty, $serials[$id]);
+            }
             $subtotal = 0;
             foreach ($merged as $id => $qty) {
                 $subtotal += $products[$id]->sale_price * $qty;
@@ -92,10 +99,13 @@ class StockService
                 throw ValidationException::withMessages(['amount_paid' => 'Le montant reçu est inférieur au total à payer.']);
             }
 
+            $store = $user->currentStore();
             $sale = Sale::create([
                 'number' => $this->nextNumber(),
+                'store_id' => $store->id,
                 'user_id' => $user->id,
                 'customer_name' => $data['customer_name'] ?? null,
+                'customer_phone' => $data['customer_phone'] ?? null,
                 'subtotal' => $subtotal,
                 'discount' => $discount,
                 'total' => $total,
@@ -112,8 +122,11 @@ class StockService
                     'quantity' => $qty,
                     'unit_price' => $product->sale_price,
                     'line_total' => $product->sale_price * $qty,
+                    'serial_numbers' => $serials[$id] ? implode("\n", $serials[$id]) : null,
+                    'warranty_until' => $product->warranty_months ? today()->addMonthsNoOverflow($product->warranty_months) : null,
                 ]);
                 $this->move($product, 'vente', -$qty, $user, [
+                    'store_id' => $store->id,
                     'sale_id' => $sale->id,
                     'unit_price' => $product->sale_price,
                     'reason' => 'Vente '.$sale->number,
@@ -143,6 +156,45 @@ class StockService
 
             return $sale;
         });
+    }
+
+    /** @return list<string> */
+    private function parseSerials(?string $raw): array
+    {
+        return array_values(array_filter(array_map(
+            fn ($s) => mb_strtoupper(trim($s)),
+            preg_split('/[\s,;]+/', (string) $raw)
+        )));
+    }
+
+    /**
+     * Articles suivis par numéro de série (climatiseurs, TV…) : un numéro par unité vendue,
+     * sans doublon et jamais déjà vendu dans une vente valide.
+     *
+     * @param  list<string>  $serials
+     */
+    private function checkSerials(Product $product, int $qty, array $serials): void
+    {
+        if (! $product->track_serial) {
+            return;
+        }
+        $fail = fn (string $msg) => throw ValidationException::withMessages(['serials' => $msg]);
+
+        if (count($serials) !== $qty) {
+            $fail("« {$product->title} » : saisissez {$qty} numéro(s) de série (".count($serials).' saisi(s)).');
+        }
+        if (count(array_unique($serials)) !== count($serials)) {
+            $fail("« {$product->title} » : un numéro de série est saisi deux fois.");
+        }
+
+        $alreadySold = SaleItem::where('product_id', $product->id)->whereNotNull('serial_numbers')
+            ->whereHas('sale', fn ($q) => $q->where('status', 'validee'))
+            ->pluck('serial_numbers')
+            ->flatMap(fn ($list) => preg_split('/\R/', $list))
+            ->intersect($serials);
+        if ($alreadySold->isNotEmpty()) {
+            $fail("« {$product->title} » : le numéro de série {$alreadySold->first()} a déjà été vendu.");
+        }
     }
 
     private function nextNumber(): string

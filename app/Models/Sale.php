@@ -12,10 +12,11 @@ class Sale extends Model
         'especes' => 'Espèces',
         'mobile_money' => 'Mobile Money',
         'carte' => 'Carte bancaire',
+        'virement' => 'Virement',
     ];
 
     protected $fillable = [
-        'number', 'user_id', 'customer_name', 'subtotal', 'discount', 'total',
+        'number', 'store_id', 'user_id', 'customer_name', 'customer_phone', 'subtotal', 'discount', 'total',
         'payment_method', 'amount_paid', 'change_due', 'status', 'cancelled_at',
     ];
 
@@ -27,6 +28,11 @@ class Sale extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function store(): BelongsTo
+    {
+        return $this->belongsTo(Store::class);
     }
 
     public function items(): HasMany

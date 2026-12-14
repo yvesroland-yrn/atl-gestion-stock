@@ -23,17 +23,23 @@ class DashboardController extends Controller
             'low_stock' => Product::lowStock()->count(),
         ];
 
-        $lowStock = Product::lowStock()->orderBy('quantity')->limit(6)->get();
+        $lowStock = Product::with('category')->lowStock()->orderBy('quantity')->limit(6)->get();
         $latestSales = Sale::with('user')->latest()->limit(5)->get();
         $topProducts = SaleItem::query()
             ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
             ->join('products', 'products.id', '=', 'sale_items.product_id')
             ->where('sales.status', 'validee')
-            ->groupBy('sale_items.product_id', 'products.title')
-            ->selectRaw('products.title, SUM(sale_items.quantity) as qty, SUM(sale_items.line_total) as revenue')
+            ->groupBy('sale_items.product_id', 'products.title', 'products.brand')
+            ->selectRaw('sale_items.product_id, products.title, products.brand, SUM(sale_items.quantity) as qty, SUM(sale_items.line_total) as revenue')
             ->orderByDesc('qty')
             ->limit(5)
             ->get();
+
+        $byCategory = Product::query()
+            ->leftJoin('categories', 'categories.id', '=', 'products.category_id')
+            ->groupBy('categories.id', 'categories.name', 'categories.slug')
+            ->selectRaw('categories.name, categories.slug, COUNT(*) as items, SUM(products.quantity) as units, SUM(products.quantity * products.sale_price) as value')
+            ->orderByDesc('value')->get();
 
         $last7 = collect(range(6, 0))->map(function ($daysAgo) {
             $day = today()->subDays($daysAgo);
@@ -44,6 +50,6 @@ class DashboardController extends Controller
             ];
         });
 
-        return view('dashboard', compact('stats', 'lowStock', 'latestSales', 'topProducts', 'last7'));
+        return view('dashboard', compact('stats', 'lowStock', 'latestSales', 'topProducts', 'last7', 'byCategory'));
     }
 }
