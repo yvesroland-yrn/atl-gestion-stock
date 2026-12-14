@@ -11,6 +11,7 @@ Application Laravel 13 / MySQL pour gérer le stock, les ventes au comptoir et l
 - **Caisse** : recherche ou code-barres, filtres par catégorie, panier, remise, espèces / Mobile Money / carte / virement, rendu monnaie, téléphone client, **ticket 80 mm** (vaut bon de garantie).
 - **Entrées** (arrivages, conteneurs), **sorties** hors vente (casse, retour fournisseur, échange SAV…), **historique** complet, **inventaire**, **alertes de rupture**.
 - **Rapports** par période, article, caissier et mode de paiement + **export CSV**.
+- **Éditions & bilans** (A4, impression ou PDF, export Excel) : état du stock valorisé par catégorie, synthèse des mouvements (stock début → fin), bilan des sorties, des entrées et des inventaires.
 - **Utilisateurs et rôles** : administrateur, gestionnaire de stock, caissier.
 - **Points de vente** : table `stores` (siège pour l'instant). Ventes, mouvements et utilisateurs portent déjà un `store_id` pour préparer le réseau de boutiques ATL hors siège et de boutiques partenaires.
 - Design : sidebar verticale, aucun dégradé, police Inter, boutons Voir / Modifier / Supprimer avec confirmation, affichage mobile soigné, favicons.

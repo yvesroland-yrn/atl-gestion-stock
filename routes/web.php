@@ -4,6 +4,7 @@ use App\Http\Controllers\AlertController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EditionController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReportController;
@@ -57,6 +58,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/ventes/{sale}/annuler', [SaleController::class, 'cancel'])->name('sales.cancel');
         Route::get('/rapports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('/rapports/export', [ReportController::class, 'export'])->name('reports.export');
+        Route::get('/editions', [EditionController::class, 'index'])->name('editions.index');
+        Route::get('/editions/{type}', [EditionController::class, 'show'])->name('editions.show');
     });
 
     Route::get('/articles/{product}', [ProductController::class, 'show'])->name('products.show');

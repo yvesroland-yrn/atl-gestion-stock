@@ -27,6 +27,7 @@
         'grid' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
         'truck' => '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
         'chart' => '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
+        'print' => '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>',
         'users' => '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-5-5.9"/>',
     ];
     $menu = [
@@ -49,6 +50,7 @@
             ['categories.index', 'Catégories', 'categories.*', 'grid', 0],
             ['suppliers.index', 'Fournisseurs', 'suppliers.*', 'truck', 0],
             ['reports.index', 'Rapports', 'reports.*', 'chart', 0],
+            ['editions.index', 'Éditions & bilans', 'editions.*', 'print', 0],
         );
     }
     if ($u->isAdmin()) {
